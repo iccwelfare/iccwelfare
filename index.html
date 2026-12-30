@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ICC Welfare</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --black:#12151c;
+  --panel:#1b2030;
+  --panel-2:#222840;
+  --line:#2e3650;
+  --gold:#2163DF;
+  --gold-bright:#4a82f0;
+  --cream:#f0f4ff;
+  --muted:#7a8ab0;
+  --red:#c0392b;
+  --green:#27ae60;
+  --radius:10px;
+}
+html[data-theme="light"]{
+  --black:#F5F4EE;
+  --panel:#ffffff;
+  --panel-2:#f0eff8;
+  --line:#dddbe8;
+  --gold:#2163DF;
+  --gold-bright:#1a52c4;
+  --cream:#0f1c3f;
+  --muted:#6b7a99;
+  --red:#c0392b;
+  --green:#1e8c4a;
+}
+html[data-theme="light"] body{
+  background:var(--black);
+}
+html[data-theme="light"] #loginScreen{
+  background:radial-gradient(circle at 50% 20%,#fafaf7,#ebebdf 70%);
+}
+html[data-theme="light"] .login-card .btn{color:#fff;}
+html[data-theme="light"] .stat-card .val{color:var(--gold);}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  background:var(--black);
+  color:var(--cream);
+  font-family:'Inter',sans-serif;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+h1,h2,h3,.brand{font-family:'Fraunces',serif;}
+::selection{background:var(--gold);color:#fff;}
+input,select,button{font-family:'Inter',sans-serif;}
+
+/* ---------- LOGIN ---------- */
+#loginScreen{
+  position:fixed;inset:0;background:radial-gradient(circle at 50% 20%,#1c1712,#070605 70%);
+  display:flex;align-items:center;justify-content:center;z-index:999;
+}
+.login-card{
+  width:360px;max-width:90vw;background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--radius);padding:38px 32px;text-align:center;
+}
+.login-card .crest{font-size:13px;letter-spacing:4px;color:var(--gold);text-transform:uppercase;margin-bottom:6px;}
+.login-card h1{font-size:28px;color:var(--gold-bright);margin-bottom:4px;font-weight:600;}
+.login-card p.sub{color:var(--muted);font-size:13px;margin-bottom:26px;}
+.field{text-align:left;margin-bottom:14px;}
+.field label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:6px;}
+.field input,.field select{
+  width:100%;padding:11px 12px;background:var(--panel-2);border:1px solid var(--line);
+  border-radius:7px;color:var(--cream);font-size:14px;outline:none;transition:border .15s;
+}
+.field input:focus,.field select:focus{border-color:var(--gold);}
+.btn{
+  width:100%;padding:12px;border:none;border-radius:7px;background:var(--gold);
+  color:#1a1305;font-weight:600;font-size:14px;cursor:pointer;letter-spacing:.3px;transition:background .15s, transform .1s;
+}
+.btn:hover{background:var(--gold-bright);}
+.btn:active{transform:scale(.98);}
+.btn-ghost{background:transparent;border:1px solid var(--line);color:var(--cream);}
+.btn-ghost:hover{border-color:var(--gold);color:var(--gold-bright);background:transparent;}
+.btn-danger{background:var(--red);color:#fff;}
+.btn-danger:hover{background:#c8634a;}
+.login-error{color:var(--red);font-size:12px;margin-top:10px;min-height:14px;}
+.toggle-row{margin-top:18px;font-size:12px;color:var(--muted);}
+.toggle-row a{color:var(--gold);cursor:pointer;text-decoration:none;}
+
+/* ---------- APP SHELL ---------- */
+#app{display:none;min-height:100vh;}
+#app.active{display:flex;}
+
+.sidebar{
+  width:230px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;transition:width .22s ease, padding .22s ease;overflow:hidden;
+}
+.sidebar.collapsed{width:64px;}
+.side-top{display:flex;align-items:center;justify-content:space-between;padding:18px 16px;border-bottom:1px solid var(--line);}
+.brand{font-size:17px;color:var(--gold-bright);white-space:nowrap;font-weight:600;}
+.sidebar.collapsed .brand,.sidebar.collapsed .nav-label,.sidebar.collapsed .side-foot-text{display:none;}
+.hamburger{
+  width:34px;height:34px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;
+}
+.hamburger:hover{border-color:var(--gold);}
+.hamburger svg{width:16px;height:16px;stroke:var(--gold);}
+
+.nav{flex:1;padding:14px 10px;display:flex;flex-direction:column;gap:3px;}
+.nav-item{
+  display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:8px;cursor:pointer;
+  color:var(--muted);font-size:13.5px;white-space:nowrap;transition:background .15s,color .15s;
+}
+.nav-item svg{width:17px;height:17px;flex-shrink:0;stroke:currentColor;}
+.nav-item:hover{background:var(--panel-2);color:var(--cream);}
+.nav-item.active{background:linear-gradient(90deg,rgba(33,99,223,.12),transparent);color:var(--gold-bright);border-left:2px solid var(--gold);padding-left:10px;}
+.sidebar.collapsed .nav-item{justify-content:center;padding:11px 0;}
+.sidebar.collapsed .nav-item.active{border-left:none;padding-left:0;border:1px solid var(--gold);}
+
+.side-foot{padding:14px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);}
+.side-foot-text b{color:var(--cream);}
+.logout-link{color:var(--red);cursor:pointer;display:inline-block;margin-top:6px;}
+
+.main{flex:1;display:flex;flex-direction:column;min-width:0;}
+.topbar{
+  height:64px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;
+  padding:0 26px;background:var(--panel);
+}
+.topbar h2{font-size:19px;font-weight:600;color:var(--cream);}
+.topbar .who{font-size:12.5px;color:var(--muted);}
+.topbar .who b{color:var(--gold-bright);}
+.content{flex:1;padding:28px;overflow-y:auto;}
+
+/* ---------- DASHBOARD ---------- */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-bottom:30px;}
+.stat-card{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;
+  position:relative;overflow:hidden;
+}
+.stat-card::before{content:"";position:absolute;top:0;left:0;width:3px;height:100%;background:var(--gold);}
+.stat-card .label{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:10px;}
+.stat-card .val{font-family:'Fraunces',serif;font-size:34px;color:var(--gold-bright);font-weight:600;}
+.stat-card .sub{font-size:11.5px;color:var(--muted);margin-top:4px;}
+.panel-box{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;margin-bottom:20px;}
+.panel-box h3{font-size:14px;color:var(--gold-bright);margin-bottom:14px;font-weight:600;}
+
+/* ---------- TABLES / FORMS ---------- */
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px;justify-content:space-between;}
+.toolbar-left{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+.search-input{padding:10px 13px;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;color:var(--cream);font-size:13px;min-width:200px;outline:none;}
+.search-input:focus{border-color:var(--gold);}
+select.sel{padding:10px 13px;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;color:var(--cream);font-size:13px;outline:none;}
+.btn-sm{padding:9px 16px;font-size:13px;width:auto;border-radius:7px;}
+
+table{width:100%;border-collapse:collapse;font-size:13px;}
+thead th{
+  text-align:left;padding:11px 14px;color:var(--gold-bright);font-weight:600;font-size:11px;
+  text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--line);background:var(--panel-2);
+}
+tbody td{padding:11px 14px;border-bottom:1px solid var(--line);color:var(--cream);}
+tbody tr:hover{background:var(--panel-2);}
+.badge{padding:3px 9px;border-radius:20px;font-size:11px;display:inline-block;}
+.badge-branch{background:rgba(33,99,223,.1);color:var(--gold-bright);border:1px solid rgba(33,99,223,.3);}
+.row-actions{display:flex;gap:8px;}
+.icon-btn{
+  width:30px;height:30px;border-radius:6px;border:1px solid var(--line);background:var(--panel-2);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.icon-btn svg{width:14px;height:14px;stroke:var(--muted);}
+.icon-btn:hover svg{stroke:var(--gold-bright);}
+.icon-btn.danger:hover{border-color:var(--red);}
+.icon-btn.danger:hover svg{stroke:var(--red);}
+.empty-state{text-align:center;padding:50px 20px;color:var(--muted);}
+.empty-state svg{width:38px;height:38px;stroke:var(--line);margin-bottom:12px;}
+
+/* ---------- MODAL ---------- */
+.modal-overlay{position:fixed;inset:0;background:rgba(5,4,3,.7);display:none;align-items:center;justify-content:center;z-index:500;}
+.modal-overlay.active{display:flex;}
+.modal{width:420px;max-width:92vw;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:26px;max-height:88vh;overflow-y:auto;}
+.modal h3{color:var(--gold-bright);font-size:16px;margin-bottom:18px;}
+.modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.modal-grid .field.full{grid-column:1/-1;}
+.modal-actions{display:flex;gap:10px;margin-top:20px;}
+
+.checkbox-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);}
+.checkbox-row:last-child{border-bottom:none;}
+.checkbox-row input{accent-color:var(--gold);width:15px;height:15px;}
+.checkbox-row span{font-size:13px;color:var(--cream);}
+
+.toast{
+  position:fixed;bottom:24px;right:24px;background:var(--panel);border:1px solid var(--gold);
+  color:var(--cream);padding:13px 20px;border-radius:8px;font-size:13px;z-index:1000;
+  opacity:0;transform:translateY(10px);transition:all .25s;pointer-events:none;
+}
+.toast.show{opacity:1;transform:translateY(0);}
+
+.theme-toggle{
+  width:34px;height:34px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;
+}
+.theme-toggle:hover{border-color:var(--gold);}
+.theme-toggle svg{width:16px;height:16px;stroke:var(--gold);}
+.login-theme-toggle{position:fixed;top:18px;right:18px;}
+
+@media(max-width:780px){
+  .sidebar{position:fixed;z-index:200;height:100vh;}
+  .sidebar:not(.collapsed){width:220px;}
+  .sidebar.collapsed{width:0;border:none;}
+  .main{width:100%;}
+  .content{padding:18px;}
+  .modal-grid{grid-template-columns:1fr;}
+}
+
+/* ===== Welfare Portal look ===== */
+:root,html[data-theme="light"]{--black:#f4f7fb;--panel:#ffffff;--panel-2:#f3f6fa;--line:#e3e8ef;--gold:#2a7a9b;--gold-bright:#1f6584;--cream:#14213d;--muted:#6b7a90;--red:#d64545;--green:#1f7a4d;}
+html[data-theme="dark"]{--black:#0f1724;--panel:#17233a;--panel-2:#1d2b45;--line:#2a3a57;--gold:#2a7a9b;--gold-bright:#5fb3d3;--cream:#e8eef8;--muted:#8fa0ba;--red:#e5655f;--green:#3fb97d;}
+html[data-theme] #loginScreen{background:var(--black);}
+h1,h2,h3,.brand,.stat-card .val{font-family:'Inter',sans-serif;}
+.btn{color:#fff;}.btn-ghost{color:var(--cream);}
+.sidebar{background:#1b2a41;border-right:none;}
+.side-top{border-bottom:1px solid rgba(255,255,255,.08);}
+.brand{color:#fff;font-weight:700;font-size:16px;}
+.hamburger{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.12);}.hamburger svg{stroke:#fff;}
+.nav-item{color:#c5d0e0;border-radius:8px;}
+.nav-item:hover{background:rgba(255,255,255,.07);color:#fff;}
+.nav-item.active,.sidebar.collapsed .nav-item.active{background:#2f6fe0;color:#fff;border:none;padding-left:12px;}
+.sidebar.collapsed .nav-item.active{padding-left:0;}
+.side-foot{margin:12px;border:none;border-radius:12px;background:#243650;color:#c5d0e0;}
+.side-foot-text b{color:#fff;}
+.topbar{height:68px;background:var(--panel);}
+.top-search{width:min(420px,40vw);padding:10px 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel-2);color:var(--cream);font-size:13px;outline:none;}
+.top-search:focus{border-color:var(--gold);}
+.chip{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:var(--cream);}
+.av{width:34px;height:34px;border-radius:50%;background:#2f6fe0;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;}
+.stat-card{border-radius:12px;box-shadow:0 1px 3px rgba(20,33,61,.06);}
+.stat-card::before{display:none;}
+html[data-theme] .stat-card .val{color:var(--cream);font-weight:700;font-size:30px;}
+.stat-card .row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.stat-card .label{text-transform:none;letter-spacing:0;font-size:13px;margin:0;}
+.sico svg{width:20px;height:20px;stroke:var(--gold);}
+.panel-box{border-radius:12px;box-shadow:0 1px 3px rgba(20,33,61,.06);}
+.dash-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:18px;flex-wrap:wrap;}
+.dash-head h1{font-size:26px;font-weight:700;color:var(--cream);}
+.dash-head p{color:var(--muted);font-size:13.5px;margin-top:4px;}
+.banner{display:flex;align-items:center;gap:10px;background:#e8f1fb;border:1px solid #bcd4f0;color:#14213d;border-radius:10px;padding:12px 16px;font-size:13.5px;margin-bottom:18px;}
+html[data-theme="dark"] .banner{background:#1d2b45;border-color:#2f4a78;color:#e8eef8;}
+.banner svg{width:18px;height:18px;stroke:#2f6fe0;flex-shrink:0;}.banner .x{margin-left:auto;cursor:pointer;color:var(--muted);}
+.dash-grid{display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-bottom:18px;}
+@media(max-width:900px){.dash-grid{grid-template-columns:1fr;}}
+.pill{padding:3px 11px;border-radius:20px;font-size:12px;font-weight:500;display:inline-block;}
+.p-y{background:#fdf1cf;color:#a86a0a;}.p-g{background:#d9f2e3;color:#1f7a4d;}.p-b{background:#dbe8fb;color:#2456a6;}
+.sub2{font-size:12px;color:var(--muted);font-weight:400;}
+.prog{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;}
+.btn-sm.sm{padding:7px 14px;font-size:12.5px;}
+.tl{display:flex;margin-top:14px;}.tl>div{flex:1;text-align:center;position:relative;font-size:11px;color:var(--muted);}
+.tl>div::before{content:"";position:absolute;top:7px;left:-50%;width:100%;height:3px;background:var(--line);}
+.tl>div:first-child::before{display:none;}.tl>div.on::before{background:#2f6fe0;}
+.tl i{display:block;width:16px;height:16px;border-radius:50%;background:var(--line);margin:0 auto 8px;position:relative;z-index:1;}
+.tl .on i{background:#2f6fe0;}
+.upd{display:flex;gap:10px;align-items:center;font-size:13px;margin-bottom:12px;}
+</style>
+</head>
+<body>
+
+<!-- ===================== LOGIN / FIRST-TIME SETUP ===================== -->
+<div id="loginScreen">
+  <div class="theme-toggle login-theme-toggle" onclick="toggleTheme()" title="Toggle theme">
+    <svg id="themeIconLogin" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
+  </div>
+  <div class="login-card">
+    <div class="crest">Welfare Management</div>
+    <h1 id="loginAppName">ICC Welfare</h1>
+    <p class="sub" id="loginSub">Sign in to continue</p>
+
+    <div id="loginForm">
+      <div class="field"><label>Username</label><input id="loginUser" type="text" autocomplete="username"></div>
+      <div class="field"><label>Password</label><input id="loginPass" type="password" autocomplete="current-password"></div>
+      <button class="btn" onclick="handleLogin()">Sign In</button>
+      <div class="login-error" id="loginErr"></div>
+    </div>
+
+    <div id="setupForm" style="display:none;">
+      <div class="field"><label>Choose Admin Username</label><input id="setupUser" type="text"></div>
+      <div class="field"><label>Choose Admin Password</label><input id="setupPass" type="password"></div>
+      <div class="field"><label>Confirm Password</label><input id="setupPass2" type="password"></div>
+      <button class="btn" onclick="handleSetup()">Create Admin Account</button>
+      <div class="login-error" id="setupErr"></div>
+    </div>
+
+    <div id="setupDone" style="display:none;">
+      <a class="btn" id="setupDoneLink" href="#" style="display:block;text-decoration:none;">Go to Sign In</a>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MAIN APP ===================== -->
+<div id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="side-top">
+      <span class="brand" id="sideBrand">ICC Welfare</span>
+      <div class="hamburger" onclick="toggleSidebar()" title="Toggle panel">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </div>
+    </div>
+    <nav class="nav" id="navList"></nav>
+    <div class="side-foot">
+      <div class="side-foot-text">Signed in as <b id="sideUserName">-</b></div>
+      <span class="logout-link" onclick="handleLogout()">Log out</span>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <input class="top-search" placeholder="Search members..." onkeydown="if(event.key==='Enter'){memberSearch=this.value;this.value='';goPage('members');}">
+      <h2 id="pageTitle" style="display:none">Dashboard</h2>
+      <div style="display:flex;align-items:center;gap:16px;">
+        <div class="who"><span id="topDate"></span> <b>•</b> <span id="syncStatus">Online</span></div>
+        <div class="chip"><span id="topAvatar" class="av"></span><span id="topUser"></span></div>
+        <div class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">
+          <svg id="themeIconApp" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
+        </div>
+      </div>
+    </div>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay"><div class="modal" id="modalBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =================================================================
+   ICC WELFARE — DATA LAYER (localStorage, structured for future
+   Google Sheets sync via Apps Script — see apps-script.gs)
+================================================================= */
+const BRANCHES = ["Narrow Gate","Satellite","Oduman","Mars","Chosen Gen"];
+const AMOUNTS = [10,20,35];
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+// Set this once you've deployed your Apps Script — every device will then
+// pull shared data from the same Google Sheet automatically, even before
+// it has any local data of its own.
+const DEFAULT_SHEET_API_URL = "";
+const sb = supabase.createClient('https://prxroqbjmywfqvhwtylk.supabase.co','sb_publishable_aPJJYyJjPEwCnlVyb-_NVQ_w0vT5lNo');
+const MEM = {};
+const DB = {
+  get(k,f){ if(k==='theme'){ return localStorage.getItem('iccw_theme')||f; } return k in MEM ? MEM[k] : f; },
+  set(k,v){ if(k==='theme'){ localStorage.setItem('iccw_theme',v); } else MEM[k]=v; }
+};
+function uid(){ return crypto.randomUUID(); }
+
+function initDB(){
+  if(!DB.get('settings')) DB.set('settings',{appName:"ICC Welfare", labels:{members:"Members",payment:"Payment",records:"Records",reports:"Reports"}, sheetApiUrl:DEFAULT_SHEET_API_URL});
+  if(!DB.get('users')) DB.set('users',[]);
+  if(!DB.get('members')) DB.set('members',[]);
+  if(!DB.get('payments')) DB.set('payments',[]);
+}
+initDB();
+
+let session = DB.get('session', null);
+let sidebarCollapsed = false;
+
+/* =================================================================
+   GOOGLE SHEETS SYNC (JSONP, offline-queue)
+   Source of truth = localStorage. Every mutation queues a push;
+   pulls happen on login / manual "Sync Now" and merge into local.
+================================================================= */
+let syncBusy = false;
+function getPhotos(){ return DB.get('photos', {}); }
+function avatarHtml(id, name, size){
+  const photo = getPhotos()[id];
+  const st = `width:${size}px;height:${size}px;border-radius:50%;flex-shrink:0;`;
+  if(photo) return `<img src="${photo}" alt="" style="${st}object-fit:cover;border:1px solid var(--line);">`;
+  const initials = (name||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
+  return `<span style="${st}display:inline-flex;align-items:center;justify-content:center;background:var(--panel-2);border:1px solid var(--line);color:var(--gold);font-size:${Math.round(size*0.38)}px;font-weight:600;">${initials}</span>`;
+}
+function resizeImage(file, size){
+  return new Promise((resolve, reject)=>{
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = ()=>{
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      const m = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width-m)/2, (img.height-m)/2, m, m, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.7));
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('bad image')); };
+    img.src = url;
+  });
+}
+let pendingPhoto; // undefined = unchanged, null = remove, string = new photo
+async function onPhotoPicked(input){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  try{
+    pendingPhoto = await resizeImage(file, 160);
+    refreshPhotoPreview();
+  }catch(e){ toast('Could not read that image'); }
+}
+function removePendingPhoto(){ pendingPhoto = null; refreshPhotoPreview(); }
+function refreshPhotoPreview(){
+  const box = document.getElementById('f_photo_preview');
+  if(!box) return;
+  const name = document.getElementById('f_name').value;
+  const current = pendingPhoto === undefined ? getPhotos()[window._editingMemberId] : pendingPhoto;
+  box.innerHTML = current
+    ? `<img src="${current}" alt="" style="width:84px;height:84px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);">`
+    : avatarHtml('', name, 84);
+  document.getElementById('f_photo_remove').style.display = current ? 'inline-block' : 'none';
+}
+
+let photoFlushing = false;
+const SUN_PATH = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+const MOON_PATH = '<path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>';
+function applyTheme(theme){
+  document.documentElement.setAttribute('data-theme', theme);
+  DB.set('theme', theme);
+  const icon = theme==='light' ? SUN_PATH : MOON_PATH;
+  ['themeIconLogin','themeIconApp'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el) el.innerHTML = icon;
+  });
+}
+function toggleTheme(){
+  const current = DB.get('theme','dark');
+  applyTheme(current==='dark' ? 'light' : 'dark');
+}
+applyTheme(DB.get('theme','light'));
+
+/* =================== SUPABASE DATA LAYER =================== */
+const MAP = {
+  members:{table:'members', to:m=>({id:m.id,name:m.name,phone:m.phone,branch:m.branch}),
+           from:r=>({id:r.id,name:r.name,phone:r.phone,branch:r.branch,photo_path:r.photo_path})},
+  payments:{table:'payments', to:p=>({id:p.id,member_id:p.memberId,amount:Number(p.amount),month:MONTHS.indexOf(p.month)+1,year:Number(p.year),paid_on:p.paidOn}),
+           from:(r,by)=>({id:r.id,memberId:r.member_id,memberName:(by[r.member_id]||{}).name||'(removed)',branch:(by[r.member_id]||{}).branch||'',amount:Number(r.amount),month:MONTHS[r.month-1],year:r.year,paidOn:r.paid_on})}
+};
+const SNAP = {};
+const clone = o=>JSON.parse(JSON.stringify(o));
+function friendly(e){
+  if(e.code==='23505') return 'That month is already paid for this member.';
+  if(e.code==='23503') return 'This member has payments and cannot be deleted.';
+  if(e.code==='42501'||e.message==='Not allowed') return 'You do not have permission to do that.';
+  return e.message||'Something went wrong';
+}
+async function fetchAll(t){
+  let out=[],from=0;
+  for(;;){ const {data,error}=await sb.from(t).select('*').order('id').range(from,from+999); if(error) throw error; out=out.concat(data); if(data.length<1000) break; from+=1000; }
+  return out;
+}
+async function loadPhotos(rows){
+  const withP=rows.filter(r=>r.photo_path), map={};
+  if(withP.length){
+    const {data}=await sb.storage.from('member-photos').createSignedUrls(withP.map(r=>r.photo_path),3600);
+    (data||[]).forEach(d=>{ const r=withP.find(x=>x.photo_path===d.path); if(r&&d.signedUrl) map[r.id]=d.signedUrl; });
+  }
+  DB.set('photos',map);
+}
+async function loadAll(){
+  try{
+    const [mem,pay,prof,st]=await Promise.all([fetchAll('members'),fetchAll('payments'),fetchAll('profiles'),sb.from('app_settings').select('*').eq('id',1).single()]);
+    const members=mem.map(MAP.members.from).sort((a,b)=>a.name.localeCompare(b.name));
+    const by=Object.fromEntries(members.map(m=>[m.id,m]));
+    const payments=pay.map(r=>MAP.payments.from(r,by)).sort((a,b)=>new Date(a.paidOn)-new Date(b.paidOn));
+    DB.set('members',members); DB.set('payments',payments);
+    DB.set('users',prof.map(p=>({id:p.id,username:p.username,role:p.role,privileges:{addMembers:p.can_add_members,editMembers:p.can_edit_members,deleteMembers:p.can_delete_members,exportReports:p.can_export_reports}})));
+    const d=st.data; if(d) DB.set('settings',{appName:d.app_name,labels:{members:d.label_members,payment:d.label_payment,records:d.label_records,reports:d.label_reports}});
+    SNAP.members=clone(members); SNAP.payments=clone(payments);
+    await loadPhotos(mem);
+  }catch(e){ toast('Could not load data: '+friendly(e)); }
+}
+async function pushDiff(t){
+  const cfg=MAP[t], cur=DB.get(t,[]), prev=SNAP[t]||[];
+  const pm=new Map(prev.map(x=>[x.id,JSON.stringify(cfg.to(x))]));
+  const changed=cur.filter(x=>pm.get(x.id)!==JSON.stringify(cfg.to(x)));
+  const gone=prev.filter(x=>!cur.some(c=>c.id===x.id)).map(x=>x.id);
+  setSyncStatus('syncing'); let err=null;
+  if(changed.length){ err=(await sb.from(cfg.table).upsert(changed.map(cfg.to))).error; }
+  if(!err&&gone.length){ const r=await sb.from(cfg.table).delete().in('id',gone).select('id'); err=r.error||(r.data.length<gone.length?{message:'Not allowed'}:null); }
+  if(err){ toast(friendly(err)); await loadAll(); goPage(currentPage); setSyncStatus('error'); return; }
+  SNAP[t]=clone(cur); setSyncStatus('synced');
+}
+async function pushSettings(){
+  const s=DB.get('settings'); const l=s.labels;
+  const {error}=await sb.from('app_settings').update({app_name:s.appName,label_members:l.members,label_payment:l.payment,label_records:l.records,label_reports:l.reports}).eq('id',1);
+  if(error) toast(friendly(error));
+}
+function markDirty(t){ return t==='settings' ? pushSettings() : (MAP[t] ? pushDiff(t) : null); }
+async function callAdmin(body){
+  const {data,error}=await sb.functions.invoke('manage-users',{body});
+  if(error){ let m=error.message; try{ m=(await error.context.json()).error||m; }catch(e){} return {error:m}; }
+  return data||{};
+}
+async function setPhoto(id,dataUrl){
+  const ph=getPhotos(); if(dataUrl) ph[id]=dataUrl; else delete ph[id]; DB.set('photos',ph);
+  const bucket=sb.storage.from('member-photos'), path=id+'.jpg'; let err;
+  if(dataUrl){
+    const blob=await (await fetch(dataUrl)).blob();
+    err=(await bucket.upload(path,blob,{upsert:true,contentType:'image/jpeg'})).error;
+    if(!err) err=(await sb.from('members').update({photo_path:path}).eq('id',id)).error;
+  } else { await bucket.remove([path]); err=(await sb.from('members').update({photo_path:null}).eq('id',id)).error; }
+  if(err) toast('Photo not saved: '+friendly(err));
+}
+function setSyncStatus(state){
+  const el = document.getElementById('syncStatus');
+  if(!el) return;
+  const map = { synced:['Online','var(--green)'], syncing:['Syncing…','var(--gold)'], offline:['Offline — saved locally','var(--muted)'], error:['Sync error','var(--red)'], off:['Local only','var(--muted)'] };
+  const [label,color] = map[state] || map.off;
+  el.textContent = label;
+  el.style.color = color;
+}
+
+/* =================================================================
+   LOGIN / SETUP
+================================================================= */
+function getPageMode(){
+  return new URLSearchParams(location.search).get('page')==='create-account' ? 'create' : 'login';
+}
+function baseUrl(){ return location.origin + location.pathname; }
+
+function refreshLoginScreen(){
+  document.getElementById('loginAppName').textContent = DB.get('settings').appName;
+  document.getElementById('loginForm').style.display='block';
+  document.getElementById('setupForm').style.display='none';
+  document.getElementById('loginSub').textContent='Sign in to continue';
+}
+async function handleLogin(){
+  const u=document.getElementById('loginUser').value.trim().toLowerCase(), pw=document.getElementById('loginPass').value;
+  const err=document.getElementById('loginErr');
+  if(!u||!pw){ err.textContent='Enter your username and password.'; return; }
+  err.textContent='Signing in…';
+  const {error}=await sb.auth.signInWithPassword({email:u+'@icc-welfare.app',password:pw});
+  if(error){ err.textContent='Invalid username or password.'; return; }
+  err.textContent='';
+  await startSession();
+}
+async function startSession(){
+  const {data:{user}}=await sb.auth.getUser();
+  if(!user) return;
+  const {data:p}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();
+  if(!p){ await sb.auth.signOut(); document.getElementById('loginErr').textContent='This account has no access.'; return; }
+  session={id:p.id,username:p.username,role:p.role,privileges:{addMembers:p.can_add_members,editMembers:p.can_edit_members,deleteMembers:p.can_delete_members,exportReports:p.can_export_reports}};
+  await bootApp();
+}
+async function handleLogout(){ await sb.auth.signOut(); location.reload(); }
+/* =================================================================
+   APP SHELL / NAV
+================================================================= */
+const ICONS = {
+  dashboard:'<path d="M3 13h8V3H3v10zM13 21h8V11h-8v10zM13 3v6h8V3h-8zM3 21h8v-6H3v6z"/>',
+  members:'<circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 014-4h6a4 4 0 014 4v2"/><circle cx="18" cy="7" r="3"/><path d="M22 21v-2a4 4 0 00-3-3.87"/>',
+  records:'<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/>',
+  reports:'<path d="M3 3v18h18"/><rect x="7" y="11" width="3" height="7"/><rect x="13" y="7" width="3" height="11"/><rect x="19" y="13" width="0" height="5"/><path d="M16 7l5-2"/>',
+  users:'<path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 005 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09A1.65 1.65 0 0015 4.6a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>',
+  payment:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/>',
+  benefit:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'
+};
+
+function navItemsFor(role){
+  const items = [
+    {key:'dashboard', label:'Dashboard'},
+    {key:'members', label:'Members'},
+    {key:'payment', label:'Payment'},
+    {key:'benefit', label:'Benefit'},
+    {key:'records', label:'Records'},
+    {key:'reports', label:'Reports'},
+  ];
+  if(role==='admin'){
+    items.push({key:'users', label:'Users'});
+    items.push({key:'settings', label:'Settings'});
+  }
+  return items;
+}
+
+let currentPage = 'dashboard';
+
+async function bootApp(){
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('app').classList.add('active');
+  await loadAll();
+  document.getElementById('sideUserName').textContent = session.username + (session.role==='admin'?' (Admin)':' (Staff)');
+  document.getElementById('topDate').textContent = new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+  document.getElementById('sideBrand').textContent = DB.get('settings').appName;
+  document.getElementById('topUser').textContent=session.username; document.getElementById('topAvatar').textContent=session.username.slice(0,2).toUpperCase();
+  buildNav(); goPage('dashboard'); setSyncStatus('synced');
+}
+function buildNav(){
+  const nav = document.getElementById('navList');
+  const items = navItemsFor(session.role);
+  nav.innerHTML = items.map(it=>`
+    <div class="nav-item ${it.key===currentPage?'active':''}" data-key="${it.key}" onclick="goPage('${it.key}')">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[it.key]}</svg>
+      <span class="nav-label">${it.label}</span>
+    </div>`).join('');
+}
+
+function toggleSidebar(){
+  sidebarCollapsed = !sidebarCollapsed;
+  document.getElementById('sidebar').classList.toggle('collapsed', sidebarCollapsed);
+}
+
+function goPage(key){
+  currentPage = key;
+  buildNav();
+  document.getElementById('pageTitle').textContent = key.charAt(0).toUpperCase()+key.slice(1);
+  const renderers = {dashboard:renderDashboard, members:renderMembers, payment:renderPayment, benefit:renderBenefit, records:renderRecords, reports:renderReports, users:renderUsers, settings:renderSettings};
+  if(renderers[key]) renderers[key]();
+}
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2200);
+}
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('active'); }
+function openModal(html){ document.getElementById('modalBody').innerHTML = html; document.getElementById('modalOverlay').classList.add('active'); }
+
+/* =================================================================
+   DASHBOARD
+================================================================= */
+function renderDashboard(){
+  const members=DB.get('members'),payments=DB.get('payments',[]),now=new Date(),yr=now.getFullYear(),mn=MONTHS[now.getMonth()];
+  const sum=a=>a.reduce((t,p)=>t+Number(p.amount||0),0), fmt=n=>'₵'+n.toLocaleString();
+  const cur=payments.filter(p=>String(p.year)===String(yr)&&p.month===mn);
+  const unpaid=members.filter(m=>!cur.some(p=>p.memberId===m.id)).length;
+  const ic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
+  const stats=[['Total Members',members.length,BRANCHES.length+' branches','members'],['Collected in '+mn,fmt(sum(cur)),cur.length+' payment(s) this month','payment'],['Total Collected',fmt(sum(payments)),'All time','reports'],['Yet to Pay',unpaid,'members unpaid for '+mn,'records']]
+    .map(([l,v,s2,k])=>`<div class="stat-card"><div class="row"><span class="label">${l}</span><span class="sico">${ic(k)}</span></div><div class="val">${v}</div><div class="sub">${s2}</div></div>`).join('');
+  const tier={10:'p-y',20:'p-b',35:'p-g'};
+  const rows=payments.slice(-6).reverse().map(p=>`<tr><td><div style="display:flex;align-items:center;gap:10px;">${avatarHtml(p.memberId,p.memberName,32)}<div><b>${p.memberName}</b><div class="sub2">${p.branch}</div></div></div></td><td>${p.month} ${p.year}<div class="sub2">Paid ${new Date(p.paidOn).toLocaleDateString('en-GB')}</div></td><td><span class="pill ${tier[p.amount]||'p-b'}">₵${p.amount}</span></td></tr>`).join('');
+  const branches=BRANCHES.map(b=>{const n=members.filter(m=>m.branch===b).length,c=sum(payments.filter(p=>p.branch===b));
+    return `<div class="prog"><div><b style="font-size:14px;">${b}</b><div class="sub2">${n} member(s) · ${fmt(c)} collected</div></div><button class="btn btn-sm sm" onclick="recordsBranch='${b}';goPage('records')">View</button></div>`;}).join('');
+  const tl=MONTHS.map(m=>{const t=sum(payments.filter(p=>String(p.year)===String(yr)&&p.month===m));return `<div class="${t?'on':''}"><i></i>${m.slice(0,3)}<br><b style="color:var(--cream)">${t?fmt(t):'-'}</b></div>`;}).join('');
+  const upd=[['p-y','Notice','Disability benefit pays 50% after 30+ days in hospital'],['p-g','Benefit','Death of parent or child: ₵700 / ₵1,500 / ₵2,000'],['p-g','Benefit','Wedding of member: ₵500 / ₵1,000 / ₵1,500']]
+    .map(([c,t,x])=>`<div class="upd"><span class="pill ${c}">${t}</span>${x}</div>`).join('');
+  document.getElementById('content').innerHTML=`
+    <div class="dash-head"><div><h1>Welcome back, ${session.username}</h1><p>${now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div>
+      ${hasPriv('addMembers')?`<button class="btn btn-sm" onclick="goPage('members');openMemberModal()">+ Add Member</button>`:''}</div>
+    <div class="banner"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>${members.length?`${unpaid} member(s) have not paid for ${mn} ${yr} yet.`:'Add your first member to get started.'}<span class="x" onclick="this.parentNode.remove()">✕</span></div>
+    <div class="stat-grid">${stats}</div>
+    <div class="dash-grid">
+      <div class="panel-box" style="padding:0;overflow-x:auto;"><div style="display:flex;justify-content:space-between;align-items:center;padding:18px 20px 8px;"><h3 style="margin:0;font-size:17px;color:var(--cream);">Recent Payments</h3><button class="btn btn-ghost btn-sm sm" onclick="goPage('payment')">View all</button></div>
+        ${rows?`<table><thead><tr><th>Member</th><th>Paid For</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty-state">No payments yet</div>'}</div>
+      <div class="panel-box"><h3 style="font-size:17px;color:var(--cream);">Members by Branch</h3>${branches}</div>
+    </div>
+    <div class="dash-grid">
+      <div class="panel-box"><h3 style="font-size:17px;color:var(--cream);">Collection Timeline · ${yr}</h3><div class="tl">${tl}</div></div>
+      <div class="panel-box"><h3 style="font-size:17px;color:var(--cream);">Benefits at a Glance</h3>${upd}<button class="btn btn-ghost btn-sm sm" onclick="goPage('benefit')">View all benefits</button></div>
+    </div>`;
+}
+
+/* =================================================================
+   MEMBERS
+================================================================= */
+let memberSearch='';
+function renderMembers(){
+  const canAdd = session.role==='admin' || hasPriv('addMembers');
+  const canEdit = session.role==='admin' || hasPriv('editMembers');
+  const canDelete = session.role==='admin' || hasPriv('deleteMembers');
+  const members = DB.get('members').filter(m=> (m.name+m.phone+m.branch).toLowerCase().includes(memberSearch.toLowerCase()) );
+  document.getElementById('content').innerHTML = `
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <input class="search-input" placeholder="Search name, phone, branch..." value="${memberSearch}" oninput="memberSearch=this.value; renderMembers();">
+      </div>
+      ${canAdd?`<button class="btn btn-sm" onclick="openMemberModal()">+ Add Member</button>`:''}
+    </div>
+    <div class="panel-box" style="padding:0;overflow-x:auto;">
+      ${members.length? `<table><thead><tr><th>Name</th><th>Phone</th><th>Branch</th><th></th></tr></thead>
+      <tbody>${members.map(m=>`
+        <tr>
+          <td><div style="display:flex;align-items:center;gap:10px;">${avatarHtml(m.id,m.name,34)}<span>${m.name}</span></div></td><td>${m.phone}</td>
+          <td><span class="badge badge-branch">${m.branch}</span></td>
+          <td><div class="row-actions">
+            ${canEdit?`<div class="icon-btn" onclick="openMemberModal('${m.id}')" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg></div>`:''}
+            ${canDelete?`<div class="icon-btn danger" onclick="deleteMember('${m.id}')" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></div>`:''}
+          </div></td>
+        </tr>`).join('')}</tbody></table>`
+      : `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 014-4h6a4 4 0 014 4v2"/></svg><div>No members found</div></div>`}
+    </div>`;
+}
+function hasPriv(k){ return session.role==='admin' || !!(session.privileges&&session.privileges[k]); }
+function openMemberModal(id){
+  const members = DB.get('members');
+  const m = id ? members.find(x=>x.id===id) : null;
+  pendingPhoto = undefined;
+  window._editingMemberId = m ? m.id : '';
+  openModal(`
+    <h3>${m?'Edit Member':'Add Member'}</h3>
+    <div class="modal-grid">
+      <div class="field full" style="display:flex;align-items:center;gap:16px;">
+        <div id="f_photo_preview"></div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <label class="btn btn-ghost btn-sm" style="cursor:pointer;text-align:center;margin:0;">Upload / Take Photo
+            <input type="file" accept="image/*" style="display:none;" onchange="onPhotoPicked(this)">
+          </label>
+          <button type="button" id="f_photo_remove" class="btn btn-ghost btn-sm" style="display:none;" onclick="removePendingPhoto()">Remove Photo</button>
+        </div>
+      </div>
+      <div class="field full"><label>Full Name</label><input id="f_name" value="${m?m.name:''}"></div>
+      <div class="field full"><label>Phone</label><input id="f_phone" value="${m?m.phone:''}"></div>
+      <div class="field full"><label>Branch</label><select id="f_branch" class="sel" style="width:100%;">${BRANCHES.map(b=>`<option ${m&&m.branch===b?'selected':''}>${b}</option>`).join('')}</select></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn" onclick="saveMember('${m?m.id:''}')">${m?'Save Changes':'Add Member'}</button>
+    </div>`);
+  refreshPhotoPreview();
+}
+async function saveMember(id){
+  const name = document.getElementById('f_name').value.trim();
+  const phone = document.getElementById('f_phone').value.trim();
+  if(!name||!phone){ toast('Name and phone are required'); return; }
+  const data = { name, phone, branch: document.getElementById('f_branch').value };
+  let members = DB.get('members');
+  let memberId = id;
+  if(id){
+    members = members.map(m=>m.id===id?{...m,...data}:m);
+    toast('Member updated');
+  } else {
+    memberId = uid();
+    members.push({id:memberId, ...data});
+    toast('Member added');
+  }
+  DB.set('members', members);
+  await markDirty('members');
+  if(pendingPhoto !== undefined) setPhoto(memberId, pendingPhoto);
+  pendingPhoto = undefined;
+  closeModal();
+  renderMembers();
+}
+async function deleteMember(id){
+  if(!confirm('Delete this member record?')) return;
+  DB.set('members', DB.get('members').filter(m=>m.id!==id));
+  await markDirty('members');
+  if(!DB.get('members').some(m=>m.id===id) && getPhotos()[id]) sb.storage.from('member-photos').remove([id+'.jpg']);
+  toast('Member deleted');
+  renderMembers();
+}
+
+/* =================================================================
+   PAYMENT
+================================================================= */
+let paymentSearch = '';
+let paymentSearchResults = [];
+
+function renderPayment(){
+  const payments = DB.get('payments',[]);
+  const totalPaid = payments.reduce((s,p)=>s+Number(p.amount||0),0);
+  document.getElementById('content').innerHTML = `
+    <div class="stat-grid" style="margin-bottom:22px;">
+      <div class="stat-card"><div class="label">Total Payments</div><div class="val">${payments.length}</div><div class="sub">All records</div></div>
+      <div class="stat-card"><div class="label">Total Collected</div><div class="val">₵${totalPaid.toLocaleString()}</div><div class="sub">All branches</div></div>
+    </div>
+    <div class="panel-box" style="margin-bottom:22px;">
+      <h3>Make Payment</h3>
+      <div class="field" style="margin-bottom:14px;">
+        <label>Search Member Name</label>
+        <input class="search-input" id="pay_search" style="width:100%;" placeholder="Type a member name..." autocomplete="off"
+          oninput="paymentSearchLive(this.value)">
+        <div id="pay_suggestions" style="position:relative;"></div>
+      </div>
+      <div id="pay_selected_member" style="display:none;margin-bottom:14px;">
+        <div style="background:var(--panel-2);border:1px solid var(--gold);border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-weight:600;color:var(--gold-bright);" id="pay_sel_name">-</div>
+            <div style="font-size:12px;color:var(--muted);" id="pay_sel_branch">-</div>
+          </div>
+          <div class="icon-btn" onclick="clearPaymentMember()" title="Clear"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div>
+        </div>
+      </div>
+      <div class="modal-grid">
+        <div class="field">
+          <label>Amount</label>
+          <select id="pay_amount" class="sel" style="width:100%;">
+            ${AMOUNTS.map(a=>`<option value="${a}">₵ ${a}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Year</label>
+          <select id="pay_year" class="sel" style="width:100%;">
+            ${[...Array(21)].map((_,i)=>2015+i).map(y=>`<option ${y===new Date().getFullYear()?'selected':''}>${y}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field full">
+          <label>Months Paying For</label>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px;">
+            ${MONTHS.map(m=>`
+              <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;padding:7px 10px;border-radius:7px;border:1px solid var(--line);background:var(--panel-2);">
+                <input type="checkbox" name="pay_month" value="${m}" style="accent-color:var(--gold);"> ${m}
+              </label>`).join('')}
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions" style="margin-top:10px;">
+        <button class="btn btn-sm" onclick="savePayment()">Save Payment</button>
+      </div>
+    </div>
+
+    <div class="panel-box" style="padding:0;overflow-x:auto;">
+      <div style="padding:16px 18px 0;display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;">Payment History</h3>
+        <input class="search-input" placeholder="Filter by name..." style="width:200px;" oninput="filterPaymentHistory(this.value)">
+      </div>
+      <div id="paymentHistoryTable" style="padding:0 0 4px 0;"></div>
+    </div>`;
+  renderPaymentHistory('');
+}
+
+function paymentSearchLive(val){
+  paymentSearch = val;
+  const members = DB.get('members');
+  const box = document.getElementById('pay_suggestions');
+  if(!val.trim()){ box.innerHTML=''; return; }
+  const results = members.filter(m=>m.name.toLowerCase().includes(val.toLowerCase())).slice(0,6);
+  if(!results.length){ box.innerHTML=`<div style="padding:10px;font-size:13px;color:var(--muted);">No members found</div>`; return; }
+  box.innerHTML = `<div style="position:absolute;top:4px;left:0;right:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;z-index:100;overflow:hidden;">
+    ${results.map(m=>`<div onclick="selectPaymentMember('${m.id}')" style="padding:10px 14px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--line);" onmouseover="this.style.background='var(--panel-2)'" onmouseout="this.style.background=''">
+      <span style="color:var(--cream);">${m.name}</span> <span style="color:var(--muted);font-size:12px;">· ${m.branch}</span>
+    </div>`).join('')}
+  </div>`;
+}
+
+let selectedMemberId = null;
+function selectPaymentMember(id){
+  const members = DB.get('members');
+  const m = members.find(x=>x.id===id);
+  if(!m) return;
+  selectedMemberId = id;
+  document.getElementById('pay_search').value = m.name;
+  document.getElementById('pay_suggestions').innerHTML = '';
+  document.getElementById('pay_sel_name').innerHTML = `<span style="display:inline-flex;align-items:center;gap:10px;">${avatarHtml(m.id,m.name,36)}<span>${m.name}</span></span>`;
+  document.getElementById('pay_sel_branch').textContent = m.branch;
+  document.getElementById('pay_selected_member').style.display = 'block';
+}
+function clearPaymentMember(){
+  selectedMemberId = null;
+  document.getElementById('pay_search').value = '';
+  document.getElementById('pay_suggestions').innerHTML = '';
+  document.getElementById('pay_selected_member').style.display = 'none';
+}
+
+function savePayment(){
+  if(!selectedMemberId){ toast('Please select a member first'); return; }
+  const months = [...document.querySelectorAll('input[name="pay_month"]:checked')].map(c=>c.value);
+  if(!months.length){ toast('Please select at least one month'); return; }
+  const amount = document.getElementById('pay_amount').value;
+  const year = document.getElementById('pay_year').value;
+  const members = DB.get('members');
+  const m = members.find(x=>x.id===selectedMemberId);
+  const payments = DB.get('payments',[]);
+  months.forEach(month=>{
+    payments.push({
+      id: uid(),
+      memberId: selectedMemberId,
+      memberName: m.name,
+      branch: m.branch,
+      amount: Number(amount),
+      month,
+      year,
+      paidOn: new Date().toISOString()
+    });
+  });
+  DB.set('payments', payments);
+  markDirty('payments');
+  toast(`Payment recorded for ${months.length} month(s)`);
+  clearPaymentMember();
+  document.querySelectorAll('input[name="pay_month"]').forEach(c=>c.checked=false);
+  renderPaymentHistory('');
+  renderDashboard();
+}
+
+function filterPaymentHistory(val){ renderPaymentHistory(val); }
+
+let payHistoryFilter = '';
+function filterPaymentHistory(val){ payHistoryFilter = val; renderPaymentHistory(val); }
+
+function renderPaymentHistory(filter){
+  const payments = DB.get('payments',[]).filter(p=>!filter || p.memberName.toLowerCase().includes(filter.toLowerCase()));
+  const box = document.getElementById('paymentHistoryTable');
+  if(!box) return;
+  const totalFiltered = payments.reduce((s,p)=>s+Number(p.amount||0),0);
+  const showExport = filter && filter.trim() && payments.length > 0;
+  box.innerHTML = payments.length ? `
+    ${showExport ? `<div style="padding:12px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);">
+      <div style="font-size:13px;color:var(--muted);">${payments.length} record(s) · <strong style="color:var(--gold-bright);">₵${totalFiltered.toLocaleString()}</strong> total</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost btn-sm" onclick="exportPaymentHistory('pdf')">Export PDF</button>
+        <button class="btn btn-sm" onclick="exportPaymentHistory('excel')">Export Excel</button>
+      </div>
+    </div>` : ''}
+    <table><thead><tr><th>Member</th><th>Branch</th><th>Month</th><th>Year</th><th>Amount</th><th>Paid On</th><th></th></tr></thead>
+    <tbody>${payments.slice().reverse().map(p=>`
+      <tr>
+        <td>${p.memberName}</td>
+        <td><span class="badge badge-branch">${p.branch}</span></td>
+        <td>${p.month}</td><td>${p.year}</td>
+        <td>₵${p.amount}</td>
+        <td style="color:var(--muted);font-size:12px;">${new Date(p.paidOn).toLocaleDateString('en-GB')}</td>
+        <td><div class="icon-btn danger" onclick="deletePayment('${p.id}')" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg></div></td>
+      </tr>`).join('')}</tbody></table>`
+  : `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><div>No payment records yet</div></div>`;
+}
+
+function exportPaymentHistory(type){
+  const payments = DB.get('payments',[]).filter(p=>!payHistoryFilter || p.memberName.toLowerCase().includes(payHistoryFilter.toLowerCase()));
+  if(!payments.length){ toast('No records to export'); return; }
+  const settings = DB.get('settings');
+  const name = payHistoryFilter || 'All';
+  if(type==='excel'){
+    const ws = XLSX.utils.json_to_sheet(payments.map(p=>({Name:p.memberName,Branch:p.branch,Month:p.month,Year:p.year,Amount:p.amount,'Paid On':new Date(p.paidOn).toLocaleDateString('en-GB')})));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Payment History");
+    XLSX.writeFile(wb, `${name.replace(/\s+/g,'_')}_Payments.xlsx`);
+  } else {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    doc.setFontSize(16); doc.text(`${settings.appName} — Payment History`, 14, 16);
+    doc.setFontSize(11); doc.text(`Member: ${name}`, 14, 24);
+    doc.setFontSize(9); doc.text(`Exported: ${new Date().toLocaleDateString()}`, 14, 30);
+    const total = payments.reduce((s,p)=>s+Number(p.amount||0),0);
+    doc.autoTable({
+      startY:35,
+      head:[['Name','Branch','Month','Year','Amount','Paid On']],
+      body: payments.map(p=>[p.memberName,p.branch,p.month,p.year,'₵'+p.amount,new Date(p.paidOn).toLocaleDateString('en-GB')]),
+      headStyles:{fillColor:[20,18,16], textColor:[33,99,223]},
+      styles:{fontSize:9},
+      foot:[[{content:`Total: ₵${total.toLocaleString()}`, colSpan:6, styles:{halign:'right', fontStyle:'bold'}}]],
+    });
+    doc.save(`${name.replace(/\s+/g,'_')}_Payments.pdf`);
+  }
+  toast('Exported successfully');
+}
+function deletePayment(id){
+  if(!confirm('Remove this payment record?')) return;
+  DB.set('payments', DB.get('payments',[]).filter(p=>p.id!==id));
+  markDirty('payments');
+  toast('Payment removed');
+  renderPayment();
+}
+
+/* =================================================================
+   BENEFIT
+================================================================= */
+function renderBenefit(){
+  const tiers = [
+    {
+      amount: 10,
+      color: 'var(--gold)',
+      bg: 'rgba(33,99,223,.07)',
+      benefits: [
+        { label:'(a) Death of Parent or Child', amount:700, icon:'🕊️' },
+        { label:'(b) Death / Disability of Church Member', amount:null, icon:'⛪', sub:[
+          { label:'Donation for Coffin & Shroud', amount:1200 },
+          { label:'Donation to Spouse / Children / Family', amount:1000 },
+        ]},
+        { label:'(c) Death of Spouse', amount:1000, icon:'💐' },
+        { label:'(d) Wedding of Member — Cash & Gift', amount:500, icon:'💍' },
+        { label:'(e) Out-dooring of Child of Member', amount:150, icon:'👶' },
+      ]
+    },
+    {
+      amount: 20,
+      color: 'var(--gold)',
+      bg: 'rgba(33,99,223,.07)',
+      benefits: [
+        { label:'(a) Death of Parent or Child', amount:1500, icon:'🕊️' },
+        { label:'(b) Death / Disability of Church Member', amount:null, icon:'⛪', sub:[
+          { label:'Donation for Coffin & Shroud', amount:3000 },
+          { label:'Donation to Spouse / Children / Family', amount:2000 },
+        ]},
+        { label:'(c) Death of Spouse', amount:2000, icon:'💐' },
+        { label:'(d) Wedding of Member — Cash & Gift', amount:1000, icon:'💍' },
+        { label:'(e) Out-dooring of Child of Member', amount:300, icon:'👶' },
+      ]
+    },
+    {
+      amount: 35,
+      color: 'var(--gold)',
+      bg: 'rgba(33,99,223,.07)',
+      benefits: [
+        { label:'(a) Death of Parent or Child', amount:2000, icon:'🕊️' },
+        { label:'(b) Death / Disability of Church Member', amount:null, icon:'⛪', sub:[
+          { label:'Donation for Coffin & Shroud', amount:5000 },
+          { label:'Donation to Spouse / Children / Family', amount:3000 },
+        ]},
+        { label:'(c) Death of Spouse', amount:3000, icon:'💐' },
+        { label:'(d) Wedding of Member — Cash & Gift', amount:1500, icon:'💍' },
+        { label:'(e) Out-dooring of Child of Member', amount:500, icon:'👶' },
+      ]
+    }
+  ];
+
+  const tierCards = tiers.map(t => `
+    <div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;flex:1;min-width:280px;">
+      <!-- Tier Header -->
+      <div style="background:var(--gold);padding:18px 22px;display:flex;align-items:center;justify-content:space-between;">
+        <div>
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:2px;color:rgba(255,255,255,.75);margin-bottom:4px;">Monthly Contribution</div>
+          <div style="font-family:'Fraunces',serif;font-size:32px;font-weight:700;color:#fff;">GH₵${t.amount}.00</div>
+        </div>
+        <div style="width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:24px;">
+          ${t.amount===10?'🥉':t.amount===20?'🥈':'🥇'}
+        </div>
+      </div>
+      <!-- Benefits List -->
+      <div style="padding:18px 20px;display:flex;flex-direction:column;gap:0;">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px;font-weight:600;">Welfare Benefits</div>
+        ${t.benefits.map((b,i) => `
+          <div style="padding:12px 0;border-bottom:1px solid var(--line);${i===t.benefits.length-1?'border-bottom:none;':''}">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+              <div style="display:flex;align-items:flex-start;gap:9px;flex:1;">
+                <span style="font-size:15px;margin-top:1px;">${b.icon}</span>
+                <span style="font-size:13px;color:var(--cream);line-height:1.4;">${b.label}</span>
+              </div>
+              ${b.amount ? `<span style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;color:var(--gold);white-space:nowrap;">GH₵${b.amount.toLocaleString()}</span>` : '<span style="font-size:11px;color:var(--muted);">See below</span>'}
+            </div>
+            ${b.sub ? `
+              <div style="margin-top:8px;margin-left:24px;display:flex;flex-direction:column;gap:6px;">
+                ${b.sub.map(s=>`
+                  <div style="display:flex;justify-content:space-between;align-items:center;background:var(--panel-2);border-radius:7px;padding:8px 12px;">
+                    <span style="font-size:12px;color:var(--muted);font-style:italic;">${s.label}</span>
+                    <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:var(--gold);">GH₵${s.amount.toLocaleString()}</span>
+                  </div>`).join('')}
+              </div>` : ''}
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+
+  document.getElementById('content').innerHTML = `
+    <!-- Page Header -->
+    <div style="margin-bottom:24px;">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);margin-bottom:6px;">Article 9</div>
+      <h2 style="font-family:'Fraunces',serif;font-size:22px;color:var(--cream);font-weight:600;">Schedule of Contribution & Benefits</h2>
+      <p style="color:var(--muted);font-size:13px;margin-top:4px;">Minimum benefit tiers based on monthly welfare contribution amount.</p>
+    </div>
+
+    <!-- Tier Cards -->
+    <div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:22px;">
+      ${tierCards}
+    </div>
+
+    <!-- Disability Note -->
+    <div style="background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;padding:18px 22px;display:flex;gap:14px;align-items:flex-start;">
+      <div style="font-size:22px;margin-top:2px;">⚠️</div>
+      <div>
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--gold);font-weight:600;margin-bottom:6px;">Disability Clause</div>
+        <p style="font-size:13px;color:var(--muted);line-height:1.7;font-style:italic;">
+          <strong style="color:var(--cream);">Disability</strong> means a member being affected by any terminal/dread diseases like stroke, cancer, paralysis etc. In which case <strong style="color:var(--gold);">50% of benefits payable</strong> shown thereunder shall be payable to the patient on hospitalisation for more than <strong style="color:var(--cream);">30 days</strong>.
+        </p>
+      </div>
+    </div>`;
+}
+
+/* =================================================================
+   RECORDS
+================================================================= */
+let recordsBranch = BRANCHES[0];
+function renderRecords(){
+  const members = DB.get('members').filter(m=>m.branch===recordsBranch);
+  const payments = DB.get('payments',[]);
+  document.getElementById('content').innerHTML = `
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <select class="sel" onchange="recordsBranch=this.value; renderRecords();">
+          ${BRANCHES.map(b=>`<option ${b===recordsBranch?'selected':''}>${b}</option>`).join('')}
+        </select>
+      </div>
+      <div style="color:var(--muted);font-size:13px;">${members.length} member(s)</div>
+    </div>
+    <div class="panel-box" style="padding:0;overflow-x:auto;">
+      ${members.length? `<table><thead><tr><th>Name</th><th>Phone</th><th>Years Paid</th><th>Total Amount</th></tr></thead>
+      <tbody>${members.map(m=>{
+        const mp = payments.filter(p=>p.memberId===m.id);
+        const years = [...new Set(mp.map(p=>p.year))].sort().join(', ') || '—';
+        const total = mp.reduce((s,p)=>s+Number(p.amount||0),0);
+        return `<tr>
+          <td><div style="display:flex;align-items:center;gap:10px;">${avatarHtml(m.id,m.name,34)}<span>${m.name}</span></div></td>
+          <td>${m.phone}</td>
+          <td style="color:var(--muted);font-size:12.5px;">${years}</td>
+          <td><strong style="color:var(--gold-bright);">₵${total.toLocaleString()}</strong></td>
+        </tr>`;
+      }).join('')}</tbody></table>`
+      : `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/></svg><div>No records for ${recordsBranch}</div></div>`}
+    </div>`;
+}
+
+/* =================================================================
+   REPORTS
+================================================================= */
+function renderReports(){
+  const payments = DB.get('payments',[]);
+  const years = [...Array(61)].map((_,i)=>2000+i);
+  document.getElementById('content').innerHTML = `
+    <div class="panel-box">
+      <h3>Generate Report</h3>
+      <div class="modal-grid">
+        <div class="field"><label>Start Date</label><input type="date" id="r_start"></div>
+        <div class="field"><label>End Date</label><input type="date" id="r_end"></div>
+        <div class="field"><label>Branch</label><select id="r_branch" class="sel" style="width:100%;"><option value="">All Branches</option>${BRANCHES.map(b=>`<option>${b}</option>`).join('')}</select></div>
+        <div class="field"><label>Year</label><select id="r_year" class="sel" style="width:100%;"><option value="">All Years</option>${years.map(y=>`<option>${y}</option>`).join('')}</select></div>
+        <div class="field full"><label>Member (optional)</label><input id="r_member" placeholder="Search by name..."></div>
+      </div>
+      <div class="modal-actions" style="margin-top:18px;">
+        <button class="btn btn-ghost btn-sm" onclick="previewReport()">Preview</button>
+        <button class="btn btn-sm" onclick="exportReport('pdf')">Export PDF</button>
+        <button class="btn btn-sm" onclick="exportReport('excel')">Export Excel</button>
+      </div>
+    </div>
+    <div class="panel-box" id="reportPreviewBox" style="display:none;">
+      <h3>Preview</h3>
+      <div style="overflow-x:auto;" id="reportPreview"></div>
+    </div>`;
+}
+function getReportRows(){
+  const branch = document.getElementById('r_branch').value;
+  const year = document.getElementById('r_year').value;
+  const memberQ = document.getElementById('r_member').value.toLowerCase();
+  return DB.get('payments',[]).filter(p=>{
+    if(branch && p.branch!==branch) return false;
+    if(year && String(p.year)!==String(year)) return false;
+    if(memberQ && !p.memberName.toLowerCase().includes(memberQ)) return false;
+    return true;
+  });
+}
+function previewReport(){
+  const rows = getReportRows();
+  document.getElementById('reportPreviewBox').style.display='block';
+  document.getElementById('reportPreview').innerHTML = rows.length? `
+    <table><thead><tr><th>Name</th><th>Branch</th><th>Month</th><th>Year</th><th>Amount</th><th>Paid On</th></tr></thead>
+    <tbody>${rows.map(p=>`<tr><td>${p.memberName}</td><td>${p.branch}</td><td>${p.month}</td><td>${p.year}</td><td>₵${p.amount}</td><td>${new Date(p.paidOn).toLocaleDateString('en-GB')}</td></tr>`).join('')}</tbody></table>`
+    : `<div class="empty-state">No matching records</div>`;
+}
+function exportReport(type){
+  if(!hasPriv('exportReports')){ toast('You do not have permission to export'); return; }
+  const rows = getReportRows();
+  if(!rows.length){ toast('No records match the selected filters'); return; }
+  const settings = DB.get('settings');
+  if(type==='excel'){
+    const ws = XLSX.utils.json_to_sheet(rows.map(p=>({Name:p.memberName,Branch:p.branch,Month:p.month,Year:p.year,Amount:p.amount,'Paid On':new Date(p.paidOn).toLocaleDateString('en-GB')})));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Report");
+    XLSX.writeFile(wb, `${settings.appName.replace(/\s+/g,'_')}_Report.xlsx`);
+  } else {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    doc.setFontSize(16); doc.text(settings.appName + " — Report", 14, 16);
+    doc.setFontSize(10); doc.text(new Date().toLocaleDateString(), 14, 23);
+    doc.autoTable({
+      startY:28,
+      head:[['Name','Branch','Month','Year','Amount','Paid On']],
+      body: rows.map(p=>[p.memberName,p.branch,p.month,p.year,'₵'+p.amount,new Date(p.paidOn).toLocaleDateString('en-GB')]),
+      headStyles:{fillColor:[20,18,16], textColor:[33,99,223]},
+      styles:{fontSize:9}
+    });
+    doc.save(`${settings.appName.replace(/\s+/g,'_')}_Report.pdf`);
+  }
+  toast('Report exported');
+}
+
+/* =================================================================
+   USERS (admin only)
+================================================================= */
+function renderUsers(){
+  const users = DB.get('users');
+  document.getElementById('content').innerHTML = `
+    <div class="toolbar"><div></div><button class="btn btn-sm" onclick="openUserModal()">+ Add User</button></div>
+    <div class="panel-box" style="padding:0;overflow-x:auto;">
+      <table><thead><tr><th>Username</th><th>Role</th><th>Privileges</th><th></th></tr></thead>
+      <tbody>${users.map(u=>`
+        <tr>
+          <td>${u.username}</td>
+          <td><span class="badge badge-branch">${u.role}</span></td>
+          <td>${u.role==='admin'?'Full Access':Object.entries(u.privileges||{}).filter(([k,v])=>v).map(([k])=>k).join(', ')||'None'}</td>
+          <td><div class="row-actions">
+            ${u.role!=='admin'?`<div class="icon-btn" onclick="openUserModal('${u.id}')" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg></div>
+            <div class="icon-btn danger" onclick="deleteUser('${u.id}')" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg></div>`:'<span style="color:var(--muted);font-size:12px;">—</span>'}
+          </div></td>
+        </tr>`).join('')}</tbody></table>
+    </div>`;
+}
+function openUserModal(id){
+  const users = DB.get('users');
+  const u = id ? users.find(x=>x.id===id) : null;
+  const priv = u?u.privileges:{addMembers:true, editMembers:false, deleteMembers:false, exportReports:true};
+  openModal(`
+    <h3>${u?'Edit User':'Add Regular User'}</h3>
+    <div class="field"><label>Username</label><input id="u_username" value="${u?u.username:''}" ${u?'readonly':''}></div>
+    <div class="field"><label>Password ${u?'(min 6 characters)':''}</label><input id="u_password" type="password"></div>
+    <div class="field"><label>Privileges</label>
+      <div class="checkbox-row"><input type="checkbox" id="p_add" ${priv.addMembers?'checked':''}><span>Add member details</span></div>
+      <div class="checkbox-row"><input type="checkbox" id="p_edit" ${priv.editMembers?'checked':''}><span>Edit member details</span></div>
+      <div class="checkbox-row"><input type="checkbox" id="p_delete" ${priv.deleteMembers?'checked':''}><span>Delete member details</span></div>
+      <div class="checkbox-row"><input type="checkbox" id="p_export" ${priv.exportReports?'checked':''}><span>Export reports</span></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn" onclick="saveUser('${u?u.id:''}')">${u?'Save Changes':'Create User'}</button>
+    </div>`);
+}
+async function saveUser(id){
+  const username=document.getElementById('u_username').value.trim().toLowerCase(), password=document.getElementById('u_password').value;
+  if(!/^[a-z0-9._-]{3,30}$/.test(username)){ toast('Username: 3-30 letters, numbers, . _ -'); return; }
+  if((!id||password)&&password.length<6){ toast('Password must be at least 6 characters'); return; }
+  const privileges={addMembers:document.getElementById('p_add').checked,editMembers:document.getElementById('p_edit').checked,deleteMembers:document.getElementById('p_delete').checked,exportReports:document.getElementById('p_export').checked};
+  const r=await callAdmin({action:id?'update':'create',id,username,password,privileges});
+  if(r.error){ toast(r.error); return; }
+  closeModal(); await loadAll(); renderUsers(); toast(id?'User updated':'User created');
+}
+async function deleteUser(id){
+  if(!confirm('Remove this user account?')) return;
+  const r=await callAdmin({action:'delete',id});
+  if(r.error){ toast(r.error); return; }
+  await loadAll(); renderUsers(); toast('User removed');
+}
+/* =================================================================
+   SETTINGS (admin only)
+================================================================= */
+function renderSettings(){
+  const settings = DB.get('settings');
+  const users = DB.get('users');
+  const admin = users.find(u=>u.id===session.id);
+  document.getElementById('content').innerHTML = `
+    <div class="panel-box">
+      <h3>App Branding</h3>
+      <div class="field"><label>App Name</label><input id="s_appname" value="${settings.appName}"></div>
+      <div class="modal-grid">
+        <div class="field"><label>"Members" label</label><input id="s_l_members" value="${settings.labels.members}"></div>
+        <div class="field"><label>"Payment" label</label><input id="s_l_payment" value="${settings.labels.payment}"></div>
+        <div class="field"><label>"Records" label</label><input id="s_l_records" value="${settings.labels.records}"></div>
+        <div class="field"><label>"Reports" label</label><input id="s_l_reports" value="${settings.labels.reports}"></div>
+      </div>
+      <button class="btn btn-sm" style="margin-top:10px;" onclick="saveSettings()">Save Branding</button>
+    </div>
+    <div class="panel-box">
+      <h3>Share Links</h3>
+      <div class="field"><label>Login link (send this to your users)</label>
+        <div style="display:flex;gap:8px;"><input id="lnk_login" readonly value="${baseUrl()}"><button class="btn btn-ghost btn-sm" onclick="copyLink('lnk_login')">Copy</button></div></div>
+          </div>
+    <div class="panel-box">
+      <h3>My Admin Credentials</h3>
+      <div class="field"><label>Username</label><input id="s_username" value="${admin.username}" readonly></div>
+      <div class="field"><label>New Password (min 6 characters)</label><input id="s_password" type="password"></div>
+      <button class="btn btn-sm" onclick="saveAdminCreds()">Update Credentials</button>
+    </div>`;
+}
+function copyLink(id){
+  const el = document.getElementById(id);
+  el.select();
+  (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject()).then(()=>toast('Link copied')).catch(()=>{ document.execCommand('copy'); toast('Link copied'); });
+}
+function saveSheetUrl(){
+  const settings = DB.get('settings');
+  settings.sheetApiUrl = document.getElementById('s_sheeturl').value.trim();
+  DB.set('settings', settings);
+  toast('Google Sheets URL saved');
+}
+function saveSettings(){
+  const settings=DB.get('settings');
+  settings.appName=document.getElementById('s_appname').value.trim()||settings.appName;
+  settings.labels={members:document.getElementById('s_l_members').value,payment:document.getElementById('s_l_payment').value,records:document.getElementById('s_l_records').value,reports:document.getElementById('s_l_reports').value};
+  DB.set('settings',settings); document.getElementById('sideBrand').textContent=settings.appName;
+  markDirty('settings'); toast('Branding updated');
+}
+async function saveAdminCreds(){
+  const pw=document.getElementById('s_password').value;
+  if(pw.length<6){ toast('Password must be at least 6 characters'); return; }
+  const {error}=await sb.auth.updateUser({password:pw});
+  document.getElementById('s_password').value=''; toast(error?error.message:'Password updated');
+}
+/* =================================================================
+   INIT
+   Pull the latest users/members/settings from Google Sheets BEFORE
+   deciding whether to show Login or Create-Admin — this is what lets
+   every device/browser share the same accounts instead of each one
+   thinking it's a fresh install.
+================================================================= */
+async function initApp(){
+  refreshLoginScreen();
+  const {data:{session:ss}}=await sb.auth.getSession();
+  if(ss) await startSession();
+}
+initApp();
+</script>
+</body>
+</html>
